@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+  <!-- định nghĩa fragment nhận 4 tham số -->
+  <div th:fragment="footer(name, id, clazz, email)">
+    <div class="row">
+      <div class="col">
+        <strong>Thông tin sinh viên thực hiện</strong>
+        <ul class="list-unstyled mb-0">
+          <li>Họ tên: <span th:text="${name}">Trương Tấn Sang</span></li>
+          <li>MSSV: <span th:text="${id}">23110300</span></li>
+
+        </ul>
+      </div>
+      <div class="col-auto text-muted small align-self-end">
+        © <span th:text="${#dates.format(#dates.createNow(),'yyyy')}">2025</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

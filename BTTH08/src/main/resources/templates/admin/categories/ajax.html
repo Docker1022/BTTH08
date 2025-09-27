@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{admin/layout-admin}">
+
+<section class="row" layout:fragment="content">
+  <div class="col mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4>Category – AJAX CRUD</h4>
+      <button id="btnNewCate" class="btn btn-primary" type="button">+ New</button>
+    </div>
+
+    <!-- Search -->
+    <div class="input-group mb-3">
+      <input id="kw" class="form-control" placeholder="Search name...">
+      <button id="btnSearchCate" class="btn btn-outline-secondary" type="button">Search</button>
+    </div>
+
+    <!-- Table -->
+    <div class="card">
+      <div class="card-body p-0">
+        <table class="table table-striped mb-0">
+          <thead>
+          <tr>
+            <th style="width:120px">ID</th>
+            <th>Name</th>
+            <th style="width:180px" class="text-end">Action</th>
+          </tr>
+          </thead>
+          <tbody id="cateBody">
+          <tr><td colspan="3" class="text-center p-4">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Modal Form -->
+    <div class="modal fade" id="cateModal" tabindex="-1">
+      <div class="modal-dialog">
+        <form class="modal-content" id="cateForm">
+          <div class="modal-header">
+            <h5 id="cateModalTitle" class="modal-title">Create</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="cateId">
+            <div class="mb-3">
+              <label class="form-label">Name</label>
+              <input id="cateName" class="form-control" required maxlength="200">
+            </div>
+            <div id="cateErr" class="text-danger small"></div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
+            <button class="btn btn-primary" type="submit">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script th:inline="javascript">
+  const BASE = /*[[@{/}]]*/ '';
+  const API  = BASE + 'api/v1/categories';
+
+  const unwrap = async (res) => {
+    const json = await res.json();
+    return Array.isArray(json) ? json : (json?.data ?? []);
+  };
+  const unwrapOne = async (res) => {
+    const json = await res.json();
+    return json?.data ?? json;
+  };
+
+  let cateModal;
+
+  document.addEventListener('DOMContentLoaded', () => {
+    cateModal = new bootstrap.Modal(document.getElementById('cateModal'));
+    document.getElementById('btnSearchCate').addEventListener('click', loadCategories);
+    document.getElementById('btnNewCate').addEventListener('click', openCreateForm);
+    document.getElementById('cateForm').addEventListener('submit', saveCategory);
+    loadCategories();
+  });
+
+  async function loadCategories() {
+    const name = document.getElementById('kw').value?.trim();
+    const url = name ? `${API}?name=${encodeURIComponent(name)}` : API;
+
+    const tbody = document.getElementById('cateBody');
+    tbody.innerHTML = `<tr><td colspan="3" class="text-center p-4">Loading...</td></tr>`;
+
+    const res = await fetch(url);
+    const data = await unwrap(res);
+
+    if (!data.length) {
+      tbody.innerHTML = `<tr><td colspan="3" class="text-center p-4">No data</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = data.map(c => `
+      <tr>
+        <td>${c.categoryId}</td>
+        <td>${c.name ?? ''}</td>
+        <td class="text-end">
+          <button class="btn btn-sm btn-warning me-1" onclick="openEditForm(${c.categoryId})">Edit</button>
+          <button class="btn btn-sm btn-danger"  onclick="deleteCategory(${c.categoryId})">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function openCreateForm() {
+    document.getElementById('cateModalTitle').innerText = 'Create Category';
+    document.getElementById('cateId').value = '';
+    document.getElementById('cateName').value = '';
+    document.getElementById('cateErr').innerText = '';
+    cateModal.show();
+  }
+
+  async function openEditForm(id) {
+    const res = await fetch(`${API}/${id}`);
+    if (!res.ok) { alert('Not found'); return; }
+    const c = await unwrapOne(res);
+
+    document.getElementById('cateModalTitle').innerText = 'Edit Category';
+    document.getElementById('cateId').value = c.categoryId;
+    document.getElementById('cateName').value = c.name ?? '';
+    document.getElementById('cateErr').innerText = '';
+    cateModal.show();
+  }
+
+  async function saveCategory(evt) {
+    evt.preventDefault();
+    const id = document.getElementById('cateId').value;
+    const body = { categoryId: id ? Number(id) : null, name: document.getElementById('cateName').value.trim() };
+    const method = id ? 'PUT' : 'POST';
+    const url = id ? `${API}/${id}` : API;
+
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    if (!res.ok) {
+      const txt = await res.text();
+      document.getElementById('cateErr').innerText = txt || 'Save failed';
+      return;
+    }
+    cateModal.hide();
+    loadCategories();
+  }
+
+  async function deleteCategory(id) {
+    if (!confirm('Delete this category?')) return;
+    const res = await fetch(`${API}/${id}`, { method: 'DELETE' });
+    if (!res.ok) { alert('Delete failed'); return; }
+    loadCategories();
+  }
+</script>
+</html>

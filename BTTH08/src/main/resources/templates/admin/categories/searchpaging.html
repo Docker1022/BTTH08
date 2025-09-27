@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{admin/layout-admin}">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Categories</title>
+</head>
+<body>
+<section class="row" layout:fragment="content">
+  <div class="col mt-4">
+    <div class="card">
+      <div class="card-header">List Category</div>
+
+      <div class="card-body">
+
+        <div th:if="${message != null}" class="alert alert-primary mb-3">
+          <i>[[${message}]]</i>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-md-6">
+            <form th:action="@{/admin/categories/searchpaginated}" method="get">
+              <div class="input-group">
+                <input type="text" class="form-control" name="name" id="name"
+                       placeholder="Nhập từ khóa để tìm" th:value="${name}">
+                <button class="btn btn-outline-primary" type="submit">Search</button>
+              </div>
+            </form>
+          </div>
+          <div class="col-md-6 text-md-end">
+            <a class="btn btn-outline-success" th:href="@{/admin/categories/add}">
+              Add New Category
+            </a>
+          </div>
+        </div>
+
+        <div class="row" th:if="${not categoryPage.hasContent()}">
+          <div class="col">
+            <div class="alert alert-danger mb-0">No Category Found</div>
+          </div>
+        </div>
+
+        <div class="table-responsive" th:if="${categoryPage.hasContent()}">
+          <table class="table table-striped align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th style="width:140px">Category ID</th>
+                <th>Category Name</th>
+                <th style="width:220px">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="category : ${categoryPage.content}">
+                <td>[[${category.categoryId}]]</td>
+                <td th:text="${category.name}"></td>
+                <td class="d-flex gap-2">
+                  <a th:href="@{'/admin/categories/edit/' + ${category.categoryId}}"
+                     class="btn btn-sm btn-outline-warning">Edit</a>
+                  <a th:href="@{'/admin/categories/delete/' + ${category.categoryId}}"
+                     class="btn btn-sm btn-outline-danger"
+                     onclick="return confirm('Delete this category?')">Delete</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div><!-- /.card-body -->
+
+      <div class="card-footer text-muted" th:if="${categoryPage.totalPages > 0}">
+        <div class="row align-items-center g-2">
+          <div class="col-md-3">
+            <form th:action="@{/admin/categories/searchpaginated}" method="get">
+              <div class="input-group">
+                <label for="size" class="input-group-text">Page size</label>
+                <select class="form-select" id="size" name="size" aria-label="size"
+                        onchange="this.form.submit()">
+                  <option th:selected="${categoryPage.size == 3}"  value="3">3</option>
+                  <option th:selected="${categoryPage.size == 5}"  value="5">5</option>
+                  <option th:selected="${categoryPage.size == 10}" value="10">10</option>
+                  <option th:selected="${categoryPage.size == 15}" value="15">15</option>
+                  <option th:selected="${categoryPage.size == 20}" value="20">20</option>
+                </select>
+                <!-- giữ lại từ khóa tìm hiện tại khi đổi size -->
+                <input type="hidden" name="name" th:value="${name}">
+                <input type="hidden" name="page" th:value="${categoryPage.number + 1}">
+              </div>
+            </form>
+          </div>
+
+          <div class="col-md-9">
+            <nav aria-label="Page navigation">
+              <ul class="pagination justify-content-center mb-0">
+                <li th:class="${1 == categoryPage.number + 1} ? 'page-item disabled' : 'page-item'">
+                  <a class="page-link"
+                     th:href="@{/admin/categories/searchpaginated(name=${name},size=${categoryPage.size},page=${1})}">First</a>
+                </li>
+
+                <li th:each="pageNumber : ${pageNumbers}"
+                    th:class="${pageNumber == categoryPage.number + 1} ? 'page-item active' : 'page-item'">
+                  <a class="page-link"
+                     th:href="@{/admin/categories/searchpaginated(name=${name},size=${categoryPage.size},page=${pageNumber})}"
+                     th:text="${pageNumber}">1</a>
+                </li>
+
+                <li th:class="${categoryPage.totalPages == categoryPage.number + 1} ? 'page-item disabled' : 'page-item'">
+                  <a class="page-link"
+                     th:href="@{/admin/categories/searchpaginated(name=${name},size=${categoryPage.size},page=${categoryPage.totalPages})}">Last</a>
+                </li>
+              </ul>
+            </nav>
+          </div>
+        </div>
+      </div><!-- /.card-footer -->
+
+    </div>
+  </div>
+</section>
+</body>
+</html>

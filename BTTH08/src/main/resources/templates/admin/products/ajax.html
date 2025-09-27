@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{admin/layout-admin}">
+
+<section class="row" layout:fragment="content">
+  <div class="col mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4>Product – AJAX CRUD</h4>
+      <button id="btnNew" class="btn btn-primary" type="button">+ New</button>
+    </div>
+
+    <!-- Filter -->
+    <div class="row g-2 mb-3">
+      <div class="col-md-4">
+        <input id="pkw" class="form-control" placeholder="Search name...">
+      </div>
+      <div class="col-md-3">
+        <select id="pcate" class="form-select"></select>
+      </div>
+      <div class="col-md-2">
+        <button id="btnSearch" class="btn btn-outline-secondary w-100" type="button">Search</button>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="card">
+      <div class="card-body p-0">
+        <table class="table table-striped mb-0" id="tblProducts">
+          <thead>
+          <tr>
+            <th style="width:100px">ID</th>
+            <th>Name</th>
+            <th style="width:140px" class="text-end">Price</th>
+            <th style="width:180px">Category</th>
+            <th style="width:220px" class="text-end">Action</th>
+          </tr>
+          </thead>
+          <tbody id="prodBody">
+          <tr><td colspan="5" class="text-center p-4">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Modal Form -->
+    <div class="modal fade" id="prodModal" tabindex="-1">
+      <div class="modal-dialog modal-lg">
+        <form class="modal-content" id="prodForm">
+          <div class="modal-header">
+            <h5 id="prodModalTitle" class="modal-title">Create</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body row g-3">
+            <input type="hidden" id="pid">
+            <div class="col-md-6">
+              <label class="form-label">Name</label>
+              <input id="pname" class="form-control" required maxlength="200">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">Price</label>
+              <input id="pprice" type="number" min="0" step="0.01" class="form-control" required>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">Category</label>
+              <select id="pcateSel" class="form-select" required></select>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Description</label>
+              <textarea id="pdesc" class="form-control" rows="3"></textarea>
+            </div>
+            <div id="perr" class="text-danger small"></div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
+            <button class="btn btn-primary" type="submit">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- JS -->
+<script th:inline="javascript">
+  // ==== Base & API paths (an toàn với context path) ====
+  const BASE = /*[[@{/}]]*/ '';
+  const PROD_API = BASE + 'api/v1/products';
+  const CATE_API = BASE + 'api/v1/categories';
+
+  // ==== Helpers ====
+  const unwrap = async (res) => {
+    const json = await res.json();
+    return Array.isArray(json) ? json : (json?.data ?? []);
+  };
+  const unwrapOne = async (res) => {
+    const json = await res.json();
+    return json?.data ?? json;
+  };
+
+  let prodModal, cateCache = [];
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    prodModal = new bootstrap.Modal(document.getElementById('prodModal'));
+
+    document.getElementById('btnSearch').addEventListener('click', loadProducts);
+    document.getElementById('btnNew').addEventListener('click', openCreateForm);
+    document.getElementById('prodForm').addEventListener('submit', saveProduct);
+
+    await loadCategoriesToFilters();
+    await loadProducts();
+  });
+
+  async function loadCategoriesToFilters() {
+    const res = await fetch(CATE_API);
+    cateCache = await unwrap(res);
+
+    // filter select
+    const pcate = document.getElementById('pcate');
+    pcate.innerHTML = `<option value="">-- All categories --</option>` +
+            cateCache.map(c => `<option value="${c.categoryId}">${c.name}</option>`).join('');
+
+    // form select
+    const pcateSel = document.getElementById('pcateSel');
+    pcateSel.innerHTML = cateCache.map(c => `<option value="${c.categoryId}">${c.name}</option>`).join('');
+  }
+
+  async function loadProducts() {
+    const kw = document.getElementById('pkw').value?.trim();
+    const cateId = document.getElementById('pcate').value;
+    const qs = new URLSearchParams();
+    if (kw) qs.append('name', kw);
+    if (cateId) qs.append('categoryId', cateId);
+
+    const url = qs.toString() ? `${PROD_API}?${qs}` : PROD_API;
+
+    const tbody = document.getElementById('prodBody');
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center p-4">Loading...</td></tr>`;
+
+    try {
+      const res = await fetch(url);
+      const data = await unwrap(res);
+
+      if (data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center p-4">No data</td></tr>`;
+        return;
+      }
+
+      const findCateName = (id) => (cateCache.find(x => String(x.categoryId) === String(id))?.name ?? '');
+
+      tbody.innerHTML = data.map(p => `
+        <tr>
+          <td>${p.productId}</td>
+          <td>${p.name ?? ''}</td>
+          <td class="text-end">${(p.price ?? 0).toLocaleString()}</td>
+          <td>${findCateName(p.categoryId)}</td>
+          <td class="text-end">
+            <button class="btn btn-sm btn-warning me-1" onclick="openEditForm(${p.productId})">Edit</button>
+            <button class="btn btn-sm btn-danger"  onclick="deleteProduct(${p.productId})">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    } catch (e) {
+      console.error(e);
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger p-4">Load failed</td></tr>`;
+    }
+  }
+
+  function openCreateForm() {
+    document.getElementById('prodModalTitle').innerText = 'Create Product';
+    document.getElementById('pid').value = '';
+    document.getElementById('pname').value = '';
+    document.getElementById('pprice').value = '';
+    document.getElementById('pcateSel').value = cateCache[0]?.categoryId ?? '';
+    document.getElementById('pdesc').value = '';
+    document.getElementById('perr').innerText = '';
+    prodModal.show();
+  }
+
+  async function openEditForm(id) {
+    const res = await fetch(`${PROD_API}/${id}`);
+    if (!res.ok) { alert('Not found'); return; }
+    const p = await unwrapOne(res);
+
+    document.getElementById('prodModalTitle').innerText = 'Edit Product';
+    document.getElementById('pid').value = p.productId;
+    document.getElementById('pname').value = p.name ?? '';
+    document.getElementById('pprice').value = p.price ?? 0;
+    document.getElementById('pcateSel').value = p.categoryId ?? '';
+    document.getElementById('pdesc').value = p.description ?? '';
+    document.getElementById('perr').innerText = '';
+    prodModal.show();
+  }
+
+  async function saveProduct(evt) {
+    evt.preventDefault();
+
+    const id = document.getElementById('pid').value;
+    const body = {
+      productId : id ? Number(id) : null,
+      name      : document.getElementById('pname').value.trim(),
+      price     : Number(document.getElementById('pprice').value),
+      categoryId: Number(document.getElementById('pcateSel').value),
+      description: (document.getElementById('pdesc').value || '').trim() || null
+    };
+
+    const method = id ? 'PUT' : 'POST';
+    const url    = id ? `${PROD_API}/${id}` : PROD_API;
+
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    if (!res.ok) {
+      const txt = await res.text();
+      document.getElementById('perr').innerText = txt || 'Save failed';
+      return;
+    }
+    prodModal.hide();
+    loadProducts();
+  }
+
+  async function deleteProduct(id) {
+    if (!confirm('Delete this product?')) return;
+    const res = await fetch(`${PROD_API}/${id}`, { method: 'DELETE' });
+    if (!res.ok) { alert('Delete failed'); return; }
+    loadProducts();
+  }
+</script>
+</html>

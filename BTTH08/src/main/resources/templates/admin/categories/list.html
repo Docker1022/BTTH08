@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{admin/layout-admin}">
+<section class="row" layout:fragment="content">
+  <div class="col mt-4">
+    <div class="card">
+      <div class="card-header" th:text="#{ute.value.listCate}">List Category</div>
+      <div class="card-body">
+        <div th:if="${message != null}" class="alert alert-primary"><i>[[${message}]]</i></div>
+        <table class="table table-striped table-responsive">
+          <thead class="thead-inverse">
+          <tr>
+            <th th:text="#{ute.value.categoryId}">Category ID</th>
+            <th th:text="#{ute.value.categoryName}">Category Name</th>
+            <th th:text="#{ute.value.action}">Action</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="category : ${categories}">
+            <td>[[${category.categoryId}]]</td>
+            <td th:text="${category.name}"></td>
+            <td>
+              <a th:href="@{'/admin/categories/edit/' + ${category.categoryId}}" 
+                 class="btn btn-outline-warning" 
+                 th:text="#{ute.value.edit}">Edit</a>
+              <a th:href="@{'/admin/categories/delete/' + ${category.categoryId}}" 
+                 class="btn btn-outline-danger" 
+                 th:text="#{ute.value.delete}">Delete</a>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+</html>
